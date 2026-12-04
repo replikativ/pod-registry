@@ -68,7 +68,7 @@ jobs:
         if: steps.release.outputs.release == 'true'
         uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74
         with:
-          bb: 1.12.214
+          bb: 1.13.230
 
       - name: check out datahike
         if: steps.release.outputs.release == 'true'
@@ -105,8 +105,24 @@ jobs:
         shell: bb {0}
         run: |
           (require '[babashka.fs :as fs]
+                   '[babashka.http-client :as http]
+                   '[clojure.java.io :as io]
                    '[clojure.string :as s])
-          (import '[java.nio.file FileAlreadyExistsException])
+          (import '[java.io OutputStream]
+                  '[java.nio.file FileAlreadyExistsException]
+                  '[java.security DigestInputStream MessageDigest]
+                  '[java.util Base64])
+          (defn sha256 [url]
+            (println "Hashing: " url)
+            (let [digest (MessageDigest/getInstance "SHA-256")]
+              (with-open [in (DigestInputStream. (:body (http/get url {:as :stream :timeout 600000})) digest)]
+                (io/copy in (OutputStream/nullOutputStream)))
+              (str "sha256:" (.encodeToString (Base64/getEncoder) (.digest digest)))))
+          (defn add-hashes [manifest]
+            (s/replace manifest
+                       #"(?m)^(\s*):artifact/url \"([^\"]+)\"$"
+                       (fn [[line indent url]]
+                         (str line "\n" indent ":artifact/hash \"" (sha256 url) "\""))))
           (let [version (System/getenv "VERSION")]
             (println "Changing manifest for version " version)
             (let [manifest (slurp "manifests/replikativ/datahike/0.6.1607/manifest.edn")]
@@ -116,6 +132,7 @@ jobs:
                     (println "It seems there is already a release with that number")
                     (System/exit 1))))
               (->> (s/replace manifest #"0\.6\.1607" version)
+                   (add-hashes)
                    (spit (str "manifests/replikativ/datahike/" version "/manifest.edn")))
               (->> (s/replace (slurp "README.md")
                               #"(?m)^\| \[replikativ/datahike\].*$"
