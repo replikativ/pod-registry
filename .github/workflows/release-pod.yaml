@@ -13,7 +13,7 @@ jobs:
     steps:
 
       - name: check out babashka pod-registry
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 'babashka/pod-registry'
           ref: 'master'
@@ -59,20 +59,20 @@ jobs:
         run: |
           echo "Pipeline does not need to run because there is no new release"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: '25'
 
       - name: install babashka
         if: steps.release.outputs.release == 'true'
-        uses: DeLaGuardo/setup-clojure@13.4
+        uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74
         with:
           bb: 1.12.214
 
       - name: check out datahike
         if: steps.release.outputs.release == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 'replikativ/datahike'
           ref: 'main'
